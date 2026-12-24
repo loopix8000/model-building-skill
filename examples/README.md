@@ -67,6 +67,3 @@ python scripts/look.py sheet out/bend.npz --zoom 45,20,290,240 --views side,back
 python scripts/bl.py eval examples/base_body.blend --turn "Foot_L=12,0,0" --out out/foot.npz
 python scripts/look.py sheet examples/shoes.blend --object 구두.L --with out/foot.npz --zoom 40,-15,45,150 --views side,-side,-45/20,front --mats parts,clay --out out/fit.png
 ```
-
-## 출처
-베이스 바디의 손, 발, 손발톱과 뼈대는 CC0 로 공개된 [SiroinoSotai](https://booth.pm/ja/items/8268676)(Siroino Works)를 바탕으로 만들었다.

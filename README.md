@@ -49,7 +49,3 @@ The input file is never changed. The tools read what was last saved.
 ## Tested on
 
 Windows 11, Python 3.11, Blender 5.3. `python tests/selftest.py` takes about 15 seconds; add `--blender` to include the Blender commands. macOS and Linux have not been tried.
-
-## Credits
-
-The hands, feet, nails and armature of the base body are based on [SiroinoSotai](https://booth.pm/ja/items/8268676) by Siroino Works, released under CC0.

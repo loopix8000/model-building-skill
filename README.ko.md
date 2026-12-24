@@ -47,7 +47,3 @@ python scripts/check.py 모델.blend --mirror
 ## 시험한 환경
 
 Windows 11, Python 3.11, Blender 5.3. `python tests/selftest.py` 는 약 15초 걸리고, `--blender` 를 붙이면 블렌더 명령까지 확인합니다. macOS 와 Linux 에서는 돌려 보지 않았습니다.
-
-## 출처
-
-베이스 바디의 손, 발, 손발톱과 뼈대는 CC0 로 공개된 [SiroinoSotai](https://booth.pm/ja/items/8268676)(Siroino Works)를 바탕으로 만들었습니다.
