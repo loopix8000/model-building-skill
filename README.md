@@ -6,7 +6,7 @@ A skill for AI coding agents (Claude Code, Codex) that build, reshape and inspec
 
 The instructions and the tools' messages are written in Korean.
 
-![A dress drawn from five angles in several materials](images/sheet.png)
+![A dress drawn from four angles in several materials](images/sheet.png)
 
 ## What it does
 
