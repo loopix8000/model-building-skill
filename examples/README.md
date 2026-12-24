@@ -43,17 +43,22 @@ f.save('out/calf.npy')
 ```
 ```
 python out/calf.py
+python scripts/look.py table examples/base_body.blend --verts 바디=out/calf.npy --before examples/base_body.blend --out out/calf_table.png
 python scripts/look.py sheet examples/base_body.blend --verts 바디=out/calf.npy --before examples/base_body.blend --zoom 0,10,205,235 --views front,side,150 --mats clay,gloss --out out/calf.png
 python scripts/check.py examples/base_body.blend --verts 바디=out/calf.npy --before examples/base_body.blend
 ```
 
 ## 4. 검사
+그림은 비교표로 본다. 줄마다 재질을 가로로 견주고, 이상한 줄만 크게 다시 연다.
 ```
+python scripts/look.py table examples/shoes.blend --out out/shoes_table.png
+python scripts/look.py table examples/base_body.blend --only "손 .L" --zoom "손 .L@90,30,-90" --out out/hand_table.png
+python scripts/look.py table examples/base_body.blend --zoom 45,5,290,120@front,side,back --out out/knee_table.png
 python scripts/check.py examples/base_body.blend --mirror
 python scripts/check.py examples/shoes.blend
 python scripts/look.py sheet examples/shoes.blend --object 구두.L --mirror --views -45/20,front,side --mats gloss,zebra --out out/shoes.png
 python scripts/check.py examples/sailor_dress.blend --clash "스카프"
-python scripts/look.py spots examples/sailor_dress.blend --out out/spots.png
+python scripts/look.py table examples/sailor_dress.blend --out out/dress_table.png
 ```
 
 ## 5. 굽힌 자세 (블렌더가 깔려 있을 때)

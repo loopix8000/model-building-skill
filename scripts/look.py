@@ -4,6 +4,8 @@
   python look.py sheet 모델.blend --out 시트.png                      재질 5가지 x 방향 5개
   python look.py sheet 모델.blend --out 손.png --zoom "손 .L" --mats clay,gloss,zebra,toon,wire --views front,45,side,back,top
   python look.py sheet 새.blend --before 이전.blend --out 전후.png     전후를 위아래로, 윤곽 차이와 들고 남까지
+  python look.py table 모델.blend --out 표.png                        비교표: 줄 = 볼 자리, 칸 = 재질. 자리는 스스로 고르거나 --zoom 으로
+  python look.py table 모델.blend --mirror --out 표.png               좌우가 다른 자리를 큰 것부터, 반대쪽과 두 줄씩 (--before 이전.blend 도)
   python look.py tour  모델.blend --out 폴더                          앞뒤 양옆 위아래를 칸으로 나눠 빠짐없이 확대
   python look.py spots 모델.blend --out 의심.png                      면이 갑자기 튀는 곳을 찾아 확대(볼 곳을 고르는 용도)
   python look.py mats --out 재질.png                                 재질 견본
@@ -639,15 +641,20 @@ def do_list(o):
         print(f'숨긴 것 {len(hidden)}개 (--all 로 보기): {", ".join(sorted(p.name for p in hidden)[:6])}{" …" if len(hidden) > 6 else ""}')
 
 
+def beside(o):
+    """견줄 것과 두 이름. --before 면 이전 모델, --mirror 면 뒤집은 반대쪽."""
+    plain = lambda **k: argparse.Namespace(**dict(vars(o), **k))
+    if o.mirror:
+        sw = lambda L: [other(n) for n in L] if L else L
+        return Scene([flipped(p) for p in read(plain(object=sw(o.object), hide=sw(o.hide), only=sw(o.only)), o.model).parts]), '반대쪽을 뒤집은 것', '이쪽'
+    return read(plain(verts=None), o.before) if o.before else None, '이전', '지금'
+
+
 def do_sheet(o):
     S = read(o, o.model)
     plain = lambda **k: argparse.Namespace(**dict(vars(o), **k))
-    B = read(plain(verts=None), o.before) if o.before else None
-    now, was = [('지금', S)], '이전'
-    if o.mirror:                                              # 반대쪽을 뒤집어 "이전" 자리에 놓는다
-        sw = lambda L: [other(n) for n in L] if L else L
-        B = Scene([flipped(p) for p in read(plain(object=sw(o.object), hide=sw(o.hide), only=sw(o.only)), o.model).parts])
-        was, now = '반대쪽을 뒤집은 것', [('이쪽', S)]
+    B, was, w = beside(o)
+    now = [(w, S)]
     if o.trial:                                               # 후보마다 하나씩. 원래 모양이 "이전"
         B = B or S
         now = [(os.path.splitext(os.path.basename(t.split('=', 1)[-1]))[0], read(plain(verts=(o.verts or []) + [t]), o.model)) for t in o.trial]
@@ -803,16 +810,14 @@ def lopsided(S, R):
     return one
 
 
-def do_spots(o):
-    S = read(o, o.model)
-    got, hid = [], 0
-    big = max(S.hi - S.lo)
-    mats = o.mats.split(',')
-    cells, cols = [[] for _ in mats], []
+def suspects(S, o, count, hid):
+    """튀는 자리를 한쪽에만 있는 것부터. (부품, 점, 자리, 폭, 카메라, 그린 것, 설명)"""
+    got, big = [], max(S.hi - S.lo)
     R = roughness(S)
     one = lopsided(S, R)
     top = R[:1200]
     alone = {(i, k) for v, i, k, _ in top if one(v, i, k)}
+    n = 0
     for v, i, k, sg in sorted(top, key=lambda r: ((r[1], r[2]) not in alone, -r[0])):
         p, info = S.parts[i], S.info[i]
         q = p.V[k]
@@ -821,33 +826,113 @@ def do_spots(o):
         if any(np.linalg.norm(q - g) < size * .5 or np.linalg.norm(q * [-1, 1, 1] - g) < size * .1 for g in got):       # 가까운 것과 좌우 짝은 하나로
             continue
         got.append(q)
-        nn = U(info[4][p.corner == k].mean(0))
-        c = Cam(dir=nn if abs(nn[2]) < .999 else (0, 0, np.sign(nn[2]))).frame(q, size, size, o.height / size)
+        c = facing(p, info, k).frame(q, size, size, o.height / size)
         b = raster(S, c, o.ss, clip=size * .5)
         if b.zb.reshape(b.H, b.W)[b.H // 2 - 3:b.H // 2 + 3, b.W // 2 - 3:b.W // 2 + 3].max() > size * .03:              # 다른 면에 덮여 밖에서 보이지 않는 곳
-            hid += 1
+            hid.append(q)
             continue
+        kk = p.src[k] if getattr(p, 'src', None) is not None else k
+        n += 1
+        yield p, k, q, size, c, b, f'{p.name}  점 {kk}  자리 {q.round(1).tolist()}  {"꺼짐" if sg > 0 else "튀어나옴"} {v:.1f}{"  한쪽에만 있음 ←" if (i, k) in alone else ""}'
+        if n >= count:
+            break
+
+
+def facing(p, info, k):
+    """그 점을 똑바로 보는 카메라."""
+    nn = U(info[4][p.corner == k].mean(0))
+    return Cam(dir=nn if abs(nn[2]) < .999 else (0, 0, np.sign(nn[2])))
+
+
+def angle(c):
+    return f'{np.degrees(np.arctan2(c.z[0], -c.z[1])):.0f}/{np.degrees(np.arcsin(np.clip(c.z[2], -1, 1))):.0f}'
+
+
+spot_at = lambda q, size: ','.join(f'{x:.0f}' for x in (*q, size))
+
+
+def do_spots(o):
+    S, hid = read(o, o.model), []
+    mats = o.mats.split(',')
+    cells, cols = [[] for _ in mats], []
+    for p, k, q, size, c, b, txt in suspects(S, o, o.count, hid):
         for r, m in zip(cells, mats):
             im = paint(b, m, o.scale, o.line)
             ImageDraw.Draw(im).ellipse([o.height / 2 - 16, o.height / 2 - 16, o.height / 2 + 16, o.height / 2 + 16], outline=(230, 0, 130), width=2)
             r.append(im)
         cols.append(f'{len(cols) + 1}')
-        kk = p.src[k] if getattr(p, 'src', None) is not None else k
-        see = f'{np.degrees(np.arctan2(c.z[0], -c.z[1])):.0f}/{np.degrees(np.arcsin(c.z[2])):.0f}'
-        print(f'{len(cols):2d}  {p.name}  점 {kk}  자리 {q.round(1).tolist()}  {"꺼짐" if sg > 0 else "튀어나옴"} {v:.1f}{"  한쪽에만 있음 ←" if (i, k) in alone else ""}  한 칸 {size:.0f} mm  다시 보기: --zoom {q[0]:.0f},{q[1]:.0f},{q[2]:.0f},{size:.0f} --views {see}')
-        if len(cols) >= o.count:
-            break
+        print(f'{len(cols):2d}  {txt}  한 칸 {size:.0f} mm  다시 보기: --zoom {spot_at(q, size)} --views {angle(c)}')
     if not cols:
         return print('튀는 점을 찾지 못했다.')
     if len(cols) < o.count:
         print(f'{o.count}곳을 채우지 못했다. 나머지는 가까운 것끼리 합쳤거나 가려져 있다.')
-    hid and print(f'다른 면에 덮여 안 보이는 {hid}곳은 뺐다. 그 부품만 보려면 --object 로 고른다.')
+    hid and print(f'다른 면에 덮여 안 보이는 {len(hid)}곳은 뺐다. 그 부품만 보려면 --object 로 고른다.')
     w = o.wrap or max(1, 1900 // (o.height + 4))
     C, rows = [], []
     for s in range(0, len(cols), w):
         for r, m in zip(cells, mats):
             C.append(r[s:s + w] + [None] * (w - len(r[s:s + w]))), rows.append(f'{", ".join(cols[s:s + w])}   {MATS[m.partition("@")[0]]}')
     sheet(C, rows, [''] * w, o.out, f'볼 곳을 고르는 목록이다. 일부러 만든 주름이나 마디도 걸린다.')
+
+
+def do_table(o):
+    """줄 = 볼 자리, 칸 = 재질. 여러 부위를 한 장에서 견준다."""
+    S = read(o, o.model)
+    B, was, new = beside(o)
+    P = []                                                    # (이름, 가운데, 폭, 카메라, 방향 글, 따로 그릴 부품)
+    if o.zoom:
+        for z in o.zoom:
+            spec, _, v = z.strip().rpartition('@')
+            v = v.split(',')
+            if not spec or not all(x in VIEWS or x.replace('/', '').replace('-', '').replace('.', '').isdigit() or x.partition('/')[0] in VIEWS for x in v):
+                spec, v = z.strip(), (o.views or 'front').split(',')
+            c, r, name = aim(S, spec)
+            P += [(name, c, 2 * r, cam_of(x), x, None) for x in v]
+    elif B:
+        from check import shifted, uneven
+        for p, d, g in (shifted(B.parts, S.parts) if o.before else uneven(S.parts, o.least, S)):
+            k = g[abs(d[g]).argmax()]
+            ext, size = np.ptp(p.V[g], axis=0).max(), np.ptp(p.V, axis=0).max()
+            c = facing(p, S.info[next(i for i, x in enumerate(S.parts) if x is p)], k)
+            if ext > size / 8:                                # 넓게 달라진 것은 비껴 봐야 윤곽에 드러난다
+                c = Cam(np.degrees(np.arctan2(c.z[0], -c.z[1])) + 60, 0)
+            w = min(max(ext * 2.2, size / 12), max(ext * 1.3, size / 4))
+            P.append((f'{p.name}  {abs(d[k]):.2f} mm', (p.V[g].min(0) + p.V[g].max(0)) / 2, w, c, angle(c), (p, abs(d[k]))))
+            if len(P) >= o.count:
+                break
+        if not P:
+            return print('다른 자리가 없다.' if o.mirror else '바뀐 자리가 없다. 면 구성이 다르면 --zoom 으로 자리를 준다.')
+    else:
+        P = [(txt.replace('  자리', ' ·').split('[')[0].strip(' ·') + '  ' + txt.split(']')[1].strip(), q, size, c, angle(c), None) for _, _, q, size, c, _, txt in suspects(S, o, o.count, [])]
+        if not P:
+            return print('튀는 점을 찾지 못했다. --zoom 으로 볼 자리를 준다.')
+    mats = (o.mats or ('clay,gloss,zebra,toon,bump,flat' if B else 'clay,gloss,zebra,toon,bump,flat,black,wire')).split(',')
+    for m in mats:
+        m.partition('@')[0] in MATS or sys.exit(f'모르는 재질: {m}. 고를 것: {", ".join(MATS)}')
+    cells, rows, only = [], [], {}
+    for n, (name, c, w, cam, v, p) in enumerate(P, 1):
+        cam.frame(c, w, w, o.height / w)
+        clip = o.clip or (w if not o.zoom else None)
+        p, big = p or (None, None)                            # 그 자리의 크기에 맞춰 칠한다
+        if p is not None and p.name not in only:              # 옷에 가린 몸도 보이게 그 부품만
+            was_ = other(p.name) if o.mirror and any(x.name == other(p.name) for x in B.parts) else p.name
+            only[p.name] = Scene([p]), Scene([x for x in B.parts if x.name == was_])
+        s, t = only[p.name] if p is not None else (S, B)
+        b = raster(s, cam, o.ss, clip)
+        sc = o.scale or max(float(np.percentile(abs(curvature(b)[0]), 95)), 1e-4)
+        head = f'{n}   {name}   [{v}]'
+        if B:
+            a = raster(t, cam, o.ss, clip)
+            cells += [[paint(a, m, sc, o.line) for m in mats] + [None, None], [paint(b, m, sc, o.line) for m in mats] + [outline(a, b), moved(a, b, big)[0]]]
+            rows += [f'{head}   {was}', f'{n}   {new}']
+        else:
+            cells.append([paint(b, m, sc, o.line) for m in mats]), rows.append(head)
+        print(f'{n:2d}  {name}  크게 보기: {f"--object {p.name!r} " if p is not None else ""}--zoom {spot_at(c, w)} --views {v}{" --mirror" if o.mirror else ""}')
+    cols = [m.partition('@')[0] + ' ' + MATS[m.partition('@')[0]].split(' · ')[0] for m in mats] + (['윤곽 · 빨강 ' + ('이전' if o.before else '반대쪽'), '들고 남'] if B else [])
+    per = max(2, 1900 // (o.height + 28) // 2 * 2)                                 # 짝이 갈리지 않게
+    base = os.path.splitext(o.out)
+    for i in range(0, len(cells), per):
+        sheet(cells[i:i + per], rows[i:i + per], cols, o.out if len(cells) <= per else f'{base[0]}_{i // per + 1}{base[1]}', '줄마다 칸을 가로로 견준다. 한 칸이라도 이상하면 그 줄을 크게 다시 본다.')
 
 
 def ball():
@@ -908,11 +993,14 @@ def main():
     a.add_argument('--before', help='이전 모델. 전후를 나란히 놓고 윤곽과 들고 남을 더한다')
     a.add_argument('--views-file', help='design.py 의 views.json. 시안과 같은 각도로')
     a.add_argument('--each', action='store_true', help='낱장도 저장')
-    a = common(s.add_parser('tour'), 'clay,gloss', 460); a.add_argument('--tile', type=float, help='한 칸이 몇 mm (기본: 가장 긴 쪽의 1/5)')
+    a = common(s.add_parser('tour'), 'clay,gloss', 260); a.add_argument('--tile', type=float, help='한 칸이 몇 mm (기본: 가장 긴 쪽의 1/5)')
     a = common(s.add_parser('spots'), 'clay,gloss,wire', 300); a.add_argument('--count', type=int, default=12); a.add_argument('--size', type=float, help='한 칸이 몇 mm')
+    a = common(s.add_parser('table'), None, 200); a.add_argument('--count', type=int, default=8, help='자리를 스스로 고를 때 몇 곳'); a.add_argument('--size', type=float, help='스스로 고른 자리의 한 칸이 몇 mm')
+    a.add_argument('--zoom', nargs='+', help='볼 자리@방향. 예: "40,36,235,110@150,side" "손 .L@-90". 없으면 의심 자리를, --mirror 나 --before 면 다른 자리를 스스로 고른다')
+    a.add_argument('--clip', type=float), a.add_argument('--before', help='이전 모델과 두 줄씩'), a.add_argument('--mirror', action='store_true', help='뒤집은 반대쪽과 두 줄씩'), a.add_argument('--least', type=float, help='--mirror 에서 이보다 작은 차이는 뺀다(mm)')
     a = s.add_parser('mats'); a.add_argument('--out', required=True)
     argv = sys.argv[1:]                                       # 음수나 -side 가 옵션으로 읽히지 않게
-    argv = [' ' + x.replace(' ', '') if i and argv[i - 1] == '--views' else ' ' + x if x[:1] == '-' and x[1:2].isdigit() else x for i, x in enumerate(argv)]
+    argv = [' ' + x.replace(' ', '') if i and argv[i - 1] == '--views' else ' ' + x if x[:1] == '-' and (x[1:2].isdigit() or x[1:2] == '.') else x for i, x in enumerate(argv)]
     o = p.parse_args(argv)
     if getattr(o, 'views', None):
         o.views = o.views.strip()

@@ -11,14 +11,19 @@ The instructions and the tools' messages are written in Korean.
 ## What it does
 
 - **Look**: `.blend`, `.fbx`, `.glb`, `.obj`, `.stl` and `.ply` drawn from any angle as clay, gloss, zebra, toon, wireframe, curvature and more. Zoom into a part, put before and after side by side, or fold the left side over the right.
+- **Compare in one table**: spots down the side, materials across the top. The tool picks the spots itself: where left and right differ, what an edit changed, or where the surface jumps.
 - **Read the art**: zoom with a pixel grid, match the scale of the art to the model, overlay the two, and read a part's outline in millimetres from its colour.
 - **Shape**: numpy helpers that change proportions without moving landmarks, fill dents by continuing the curvature around them, build lofts, sweeps and cloth, and lift clothing off a body.
 - **Check**: topology problems, what changed and what did not, left and right differences, parts that cut through each other.
 - **Method**: how to read a design, the order to build in, anatomy for bodies, hands, feet and faces, clothing and shoes, and mistakes that come up often.
 
-| Art and model at the same scale | One side folded over the other finds a 2 mm dent |
-|---|---|
-| ![Concept art, model and overlay](images/compare.png) | ![Mirrored comparison](images/mirror.png) |
+Dents and bumps of 2 mm or less, found by comparing the two sides:
+
+![Comparison table: three spots in six materials, each against the other side](images/table.png)
+
+Concept art and model at the same scale:
+
+![Concept art, model and overlay](images/compare.png)
 
 ## Install
 
@@ -36,8 +41,9 @@ Then ask for what you need: *"Inspect shoes.blend"*, *"Make the scarf match this
 
 ```sh
 python scripts/look.py sheet model.blend --out sheet.png
-python scripts/look.py sheet model.blend --zoom 0,-80,520,90 --mats clay,gloss,zebra --out zoom.png
-python scripts/check.py model.blend --mirror
+python scripts/look.py table model.blend --mirror --out table.png
+python scripts/look.py table model.blend --zoom 0,-80,520,90@front,45 --out spots.png
+python scripts/check.py model.blend
 ```
 
 The input file is never changed. The tools read what was last saved.

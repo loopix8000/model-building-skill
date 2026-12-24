@@ -10,7 +10,7 @@ compatibility: Python 3.9+ (numpy, Pillow). Blender 는 넣을 때만 (5.3 에�
 
 1. **재기 전에 본다.** 시안을 확대해 무엇이 이 디자인을 그렇게 보이게 하는지 말로 적고, 접근을 정한 다음 숫자를 잰다.
 2. **한 각도, 한 재질로 판단하지 않는다.** 정면과 옆이 맞아도 사선에서 납작할 수 있고, 점토 재질에서 매끈해도 광택에서 줄이 끊긴다([front_only](images/front_only.png), [same_dent](images/same_dent.png)).
-3. **만들고 바로 끝내지 않는다.** 모든 부위를 확대해 직접 열어 본 다음에 완료라고 말한다. 숫자는 눈으로 고른 것을 확인하는 데 쓴다. 검사를 통과해도 모양이 이상하면 실패다.
+3. **만들고 바로 끝내지 않는다.** 모든 부위를 확대해 직접 본 다음에 완료라고 말한다. 한 장씩 열지 말고 부위와 재질을 한 장에 놓은 **비교표**로 본다([table](images/table.png)). 숫자는 눈으로 고른 것을 확인하는 데 쓴다. 검사를 통과해도 모양이 이상하면 실패다.
 
 경로는 모두 이 폴더 기준이다. 좌표는 mm, Z 가 위, 정면은 -Y, **+X 가 캐릭터의 왼쪽**(블렌더 Right 뷰, `side`)이다.
 
@@ -19,13 +19,16 @@ compatibility: Python 3.9+ (numpy, Pillow). Blender 는 넣을 때만 (5.3 에�
 ```
 python scripts/look.py list  모델.blend [--groups]                               # 이름과 크기, 버텍스 그룹 이름
 python scripts/look.py sheet 모델.blend --out 시트.png                            # 재질 5가지 x 방향 5개
+python scripts/look.py table 모델.blend --mirror --out 표.png                       # 비교표: 좌우가 다른 자리를 큰 것부터
+python scripts/look.py table 모델.blend --out 표.png                                # 비교표: 의심 자리를 스스로 골라
+python scripts/look.py table 모델.blend --zoom "손 .L@-90" 40,36,235,110@150,side --out 표.png   # 비교표: 볼 자리@방향
+python scripts/look.py table 새.blend --before 이전.blend --out 표.png                # 비교표: 바뀐 자리마다 이전과 지금
 python scripts/look.py sheet 모델.blend --zoom "손 .L" --only "손 .L" --out 손.png   # 부위만 떼어 확대
 python scripts/look.py sheet 새.blend --before 이전.blend --zoom 45,0,80,75 --out 전후.png
 python scripts/look.py sheet 모델.blend --mirror --zoom … --out 좌우.png            # 반대쪽을 뒤집어 나란히
 python scripts/look.py sheet 모델.blend --try 바디=a.npy 바디=b.npy --zoom … --out 후보.png   # 후보 견주기
 python scripts/check.py 모델.blend --mirror                                      # 좌우가 다른 자리를 큰 것부터
 python scripts/look.py tour  모델.blend --object 구두.L --out 폴더                 # 모든 면을 칸으로 나눠 빠짐없이
-python scripts/look.py spots 모델.blend --out 의심.png                            # 갑자기 튀는 곳부터
 ```
 `.blend .fbx .glb .obj .stl .ply .npz` 를 바로 읽는다. 파일을 바꾸지 않으므로 사용자가 블렌더로 열어 둔 파일도 안전하게 본다. 단, **저장된 상태**를 읽는다. 창에서만 고치고 저장하지 않은 것은 보이지 않는다.
 
@@ -33,7 +36,7 @@ python scripts/look.py spots 모델.blend --out 의심.png                      
 
 작은 수정이면 필요한 것만 한다. 그래도 **1, 5, 6** 은 빼지 않는다.
 
-**1. 지금 상태 보기.** `look.py sheet` 로 전체 한 장, 손댈 부위 확대 한 장. 고칠 것이면 이것이 "이전"이 된다. 사용자가 손으로 고친 부분이 있으면 그 최신 저장본이 기준이다. 문제가 모양인지, 노멀인지, 텍스처인지, 재질인지 먼저 가른다: `clay` 에서 안 보이는데 사용자의 화면에는 보이면 모양 문제가 아니다.
+**1. 지금 상태 보기.** `look.py sheet` 로 전체 한 장, 손댈 부위들은 `look.py table` 한 장. 고칠 것이면 이것이 "이전"이 된다. 사용자가 손으로 고친 부분이 있으면 그 최신 저장본이 기준이다. 문제가 모양인지, 노멀인지, 텍스처인지, 재질인지 먼저 가른다: 비교표의 어느 칸에서도 안 보이는데 사용자의 화면에는 보이면 모양 문제가 아니다. 얕은 파임은 `clay` 에서 거의 안 보이므로 점토만 보고 정하지 않는다.
 
 **2. 시안 읽기.** [references/read-design.md](references/read-design.md)
 ```
@@ -58,7 +61,7 @@ python scripts/design.py profile views.json 모델.blend --view front --out 폭.
 전체 한 번, 부위마다 확대해서 한 번. 다른 점을 큰 것부터 적고 4로 돌아간다. 두 번 고쳐도 나아지지 않으면 값을 더 만지지 말고 방법을 바꾼다.
 
 **6. 검사.** [references/inspection.md](references/inspection.md)
-전체 → 좌우 비교 → 부위 확대와 여러 재질 → `check.py` 로 구조 → 새로 만든 것이면 `tour` 로 빠짐없이. 나온 그림은 **모두 열어 본다.** 만들기만 하고 열지 않은 그림은 검사한 것이 아니다. 관절이 있는 부위는 굽힌 자세도 본다(`bl.py eval --turn`).
+전체 한 장 → 비교표 `--mirror` → 비교표(의심 자리) → 비교표(손댄 부위) → `check.py` 로 구조 → 새로 만든 것이면 `tour` 로 빠짐없이. 표에서 이상한 줄만 `sheet --zoom` 으로 크게 다시 본다. 뽑은 표는 **모두 열어 본다.** 만들기만 하고 열지 않은 것은 검사한 것이 아니다. 관절이 있는 부위는 굽힌 자세도 본다(`bl.py eval --turn`).
 
 **7. 넘기기.** 사용자의 파일에 넣으라는 말이 있을 때만 넣는다. 넣기 전후로 `check.py --before` 를 돌려 말하지 않은 곳이 바뀌지 않았는지 확인한다. 보고에는 바꾼 것, 바꾸지 않은 것, 확인하지 못한 것을 나눠 적는다.
 
@@ -97,7 +100,7 @@ python scripts/design.py profile views.json 모델.blend --view front --out 폭.
 
 | 파일 | 하는 일 |
 |---|---|
-| `look.py` | 여러 각도·재질·확대·전후 그림 |
+| `look.py` | 비교표, 여러 각도·재질·확대·전후 그림 |
 | `design.py` | 시안 확대, 배율, 맞대기, 폭 표, 색으로 옆선 뽑기 |
 | `shape.py` | 만들고 고치는 numpy 함수 |
 | `check.py` | 구조 검사, 좌우 비교, 바뀐 범위, 부품 뚫림 |

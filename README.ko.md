@@ -9,14 +9,19 @@
 ## 하는 일
 
 - **보기**: `.blend` `.fbx` `.glb` `.obj` `.stl` `.ply` 를 아무 각도에서나 점토, 광택, 줄무늬, 툰, 와이어, 요철 같은 재질로 그립니다. 부위 확대, 전후 비교, 좌우 뒤집어 비교가 됩니다.
+- **비교표 한 장**: 줄은 볼 자리, 칸은 재질입니다. 좌우가 다른 자리, 고쳐서 바뀐 자리, 표면이 튀는 자리를 도구가 스스로 골라 놓습니다.
 - **시안 읽기**: 눈금을 깔고 확대하고, 시안과 모델의 배율을 맞춰 겹치고, 부위의 색으로 옆선을 mm 로 뽑습니다.
 - **고치고 만들기**: 굴곡의 자리를 지키며 비율 바꾸기, 둘레의 휘어짐을 이어 파임 메우기, 단면 잇기, 천 만들기, 몸에서 옷 띄우기.
 - **검사**: 구조 문제, 바뀐 곳과 그대로인 곳, 좌우 차이, 부품끼리 뚫는 자리.
 - **방법**: 시안 읽는 법, 만드는 순서, 몸·손·발·얼굴의 해부학, 옷과 신발, 자주 하는 실수.
 
-| 시안과 모델을 같은 배율로 | 좌우를 겹쳐 찾은 2 mm 파임 |
-|---|---|
-| ![시안, 모델, 겹침](images/compare.png) | ![좌우 비교](images/mirror.png) |
+좌우를 견줘 찾은 2 mm 이하의 흠:
+
+![비교표: 세 자리를 여섯 재질로, 반대쪽과 두 줄씩](images/table.png)
+
+시안과 모델을 같은 배율로:
+
+![시안, 모델, 겹침](images/compare.png)
 
 ## 설치
 
@@ -34,8 +39,9 @@ Codex 는 `$HOME/.agents/skills/model-building` 에 받습니다. 새 판은 그
 
 ```sh
 python scripts/look.py sheet 모델.blend --out 시트.png
-python scripts/look.py sheet 모델.blend --zoom 0,-80,520,90 --mats clay,gloss,zebra --out 확대.png
-python scripts/check.py 모델.blend --mirror
+python scripts/look.py table 모델.blend --mirror --out 비교표.png
+python scripts/look.py table 모델.blend --zoom 0,-80,520,90@front,45 --out 부위.png
+python scripts/check.py 모델.blend
 ```
 
 읽은 파일은 바꾸지 않습니다. 마지막으로 저장된 상태를 읽습니다.

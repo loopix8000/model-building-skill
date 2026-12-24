@@ -161,6 +161,10 @@ J = [['look.py', 'sheet', T('ball.npz'), '--before', T('ball.npz'), '--verts', D
      ['look.py', 'sheet', T('ball.npz'), '--try', D, '공=' + T('m.npy'), '--out', T('t.png'), '--height', 120, '--mats', 'clay', '--views', 'front'],
      ['look.py', 'sheet', T('ball.npz'), '--with', T('two.npz'), '--out', T('u.png'), '--height', 120, '--mats', 'parts', '--views', 'front'],
      ['check.py', T('ball.npz'), '--with', T('two.npz'), '--clash', '작은*'],
+     ['look.py', 'table', T('ball.npz'), '--verts', '공=' + T('m.npy'), '--mirror', '--out', T('t1.png')],
+     ['look.py', 'table', T('ball.npz'), '--verts', D, '--before', T('ball.npz'), '--out', T('t2.png')],
+     ['look.py', 'table', T('ball.npz'), '--verts', D, '--count', 3, '--out', T('t3.png')],
+     ['look.py', 'table', T('ball.npz'), '--zoom', '0,-40,0,30@front,30/-20', '공@-90', '-10,-38,0,30', '--out', T('t4.png')],
      ['design.py', 'trace', T('blue.json'), '--view', 'front', '--color', '46549A', '--every', 10, '--out', T('r.png')],
      ['design.py', 'compare', T('blue.json'), T('ball.npz'), '--view', 'front', '--box', '0,0,50', '--out', T('x.png')],
      ['design.py', 'profile', T('blue.json'), T('ball.npz'), '--view', 'front', '--color', '46549A', '--focus', '공', '--out', T('y.png')],
@@ -183,6 +187,12 @@ ok('좌우 비교가 한쪽 파임을 찾는다', l and abs(float(l.split()[0]) 
 ok('다른 파일과 함께 뚫림 찾기', '작은 공 × 공: 뚫는' in out('--clash'))
 l = [l for l in out('trace').splitlines() if l.strip().startswith('0.0 |')]
 ok('색으로 옆선 뽑기', bool(l) and np.allclose(json.loads(l[0].split('|')[1]), [-30, 10], atol=.3), str(l))
+
+near = lambda s, at, r: np.linalg.norm(np.array([float(x) for x in s.split('--zoom ')[1].split(' ')[0].split(',')[:3]]) - at) < r
+ok('비교표: 좌우가 다른 자리', near(out('table', '--mirror').splitlines()[0], (28, -28, 0), 6))
+ok('비교표: 바뀐 자리', near(out('table', '--before').splitlines()[0], (0, -38, 0), 6) and '3.00 mm' in out('table', '--before'))
+ok('비교표: 의심 자리', near(out('table', '--count').splitlines()[0], (0, -37, 0), 8))
+ok('비교표: 적은 자리 넷, 재질 여덟', len([l for l in out('t4.png').splitlines() if '크게 보기' in l]) == 4 and Image.open(T('t4.png')).width == 8 * 204 - 4, str(Image.open(T('t4.png')).size))
 
 if '--blender' in sys.argv:
     from bl import find_blender

@@ -250,8 +250,8 @@ def onto(Q, S):
     return best * sign, where
 
 
-def mirror(P, least):
-    """왼쪽과 뒤집은 오른쪽의 표면이 얼마나 다른가. 이름이 .L .R 로 나뉜 것은 서로 견준다."""
+def gaps(P, least):
+    """부품마다 (왼쪽, 오른쪽, 점마다의 차이, 한계, 덩어리들, 열린 끝). 견주지 못하면 차이가 None."""
     name, done = {p.name: p for p in P}, set()
     for p in P:
         if p.name in done:
@@ -262,25 +262,51 @@ def mirror(P, least):
             p, q = q, p
         size = np.ptp(p.V, axis=0).max()
         if q is p and abs(p.V[:, 0].min() + p.V[:, 0].max()) > .1 * size:
-            print(f'\n■ {p.name}   가운데에 있지 않고 짝도 없어 견주지 않았다')
+            yield p, q, None, 0, [], None
             continue
         E, ce, _ = edges(p)
-        rim = np.unique(E[np.bincount(ce) == 1])
         k = np.flatnonzero(p.V[:, 0] > -1e-3) if q is p else np.arange(len(p.V))
         d = np.zeros(len(p.V))
         d[k] = onto(p.V[k] * [-1, 1, 1], (q.V, q.corner[triangles(q)[0]]))[0]
         lim = least or max(.1, size * 5e-4)
         m = abs(d) > lim
-        G = [g for g in sorted(parts_of(m, E), key=lambda g: -abs(d[g]).max())] if m.any() else []
-        print(f'\n■ {p.name}{"" if q is p else " ↔ " + q.name}   {lim:.2f} mm 넘게 다른 점 {m.sum()}개, {len(G)}곳   최대 {abs(d).max():.2f} mm')
+        yield p, q, d, lim, sorted(parts_of(m, E), key=lambda g: -abs(d[g]).max()) if m.any() else [], np.unique(E[np.bincount(ce) == 1])
+
+
+def uneven(P, least, _=None):
+    """좌우가 다른 덩어리를 큰 것부터: (부품, 차이, 점들). 잘린 끝이 다른 것은 뺀다."""
+    L = [(p, d, g) for p, q, d, lim, G, rim in gaps(P, least) if d is not None for g in G if not np.isin(g, rim).all()]
+    return sorted(L, key=lambda x: -abs(x[1][x[2]]).max())
+
+
+def shifted(A, B):
+    """바뀐 덩어리를 큰 것부터. 면 구성이 다른 부품은 뺀다."""
+    a, L = {p.name: p for p in A}, []
+    for p in B:
+        o = a.get(p.name)
+        if o is not None and len(o.V) == len(p.V):
+            d = np.linalg.norm(p.V - o.V, axis=1)
+            if (d > 1e-3).any():
+                L += [(p, d, g) for g in parts_of(d > 1e-3, edges(p)[0])]
+    return sorted(L, key=lambda x: -x[1][x[2]].max())
+
+
+def mirror(P, least):
+    """왼쪽과 뒤집은 오른쪽의 표면이 얼마나 다른가. 이름이 .L .R 로 나뉜 것은 서로 견준다."""
+    for p, q, d, lim, G, rim in gaps(P, least):
+        if d is None:
+            print(f'\n■ {p.name}   가운데에 있지 않고 짝도 없어 견주지 않았다')
+            continue
+        size = np.ptp(p.V, axis=0).max()
+        print(f'\n■ {p.name}{"" if q is p else " ↔ " + q.name}   {lim:.2f} mm 넘게 다른 점 {sum(map(len, G))}개, {len(G)}곳   최대 {abs(d).max():.2f} mm')
         for g in G[:15]:
             c, w = (p.V[g].min(0) + p.V[g].max(0)) / 2, np.ptp(p.V[g], axis=0).max()
-            s = p.V[g[abs(d[g]).argmax()]]
+            k = g[abs(d[g]).argmax()]
             t = sorted(((int(np.isin(v[u > .3], g).sum()), n) for n, (v, u) in p.groups.items()), reverse=True)[:2]
-            print(f'  {abs(d[g]).max():6.2f} mm  {len(g):4d}점  가장 다른 자리 {s.round(1).tolist()}  {"왼쪽이 더 나옴" if d[g[abs(d[g]).argmax()]] > 0 else "오른쪽이 더 나옴"}  {", ".join(n for c_, n in t if c_)}{"  (잘린 끝이 서로 다른 것)" if np.isin(g, rim).all() else ""}   --zoom {c[0]:.0f},{c[1]:.0f},{c[2]:.0f},{max(w * 1.6, size / 25):.0f} --mirror')
+            print(f'  {abs(d[k]):6.2f} mm  {len(g):4d}점  가장 다른 자리 {p.V[k].round(1).tolist()}  {"왼쪽이 더 나옴" if d[k] > 0 else "오른쪽이 더 나옴"}  {", ".join(n for c_, n in t if c_)}{"  (잘린 끝이 서로 다른 것)" if np.isin(g, rim).all() else ""}   --zoom {c[0]:.0f},{c[1]:.0f},{c[2]:.0f},{max(w * 1.6, size / 25):.0f} --mirror')
         if len(G) > 15:
             print(f'  … {len(G) - 15}곳 더')
-    print('\n어느 쪽이 맞는지는 이 숫자로 알 수 없다. look.py sheet … --mirror 로 나란히 놓고 본다. 좌우가 똑같이 틀린 것은 나오지 않는다.')
+    print('\n어느 쪽이 맞는지는 이 숫자로 알 수 없다. look.py table … --mirror 로 한 장에 놓고 본다. 좌우가 똑같이 틀린 것은 나오지 않는다.')
 
 
 def clash(S, a, b):
