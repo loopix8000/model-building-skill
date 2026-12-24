@@ -1,0 +1,4 @@
+interface:
+  display_name: "Model Building"
+  short_description: "Build, reshape and inspect 3D models from concept art"
+  default_prompt: "Use $model-building to read this concept art closely, build or fix the shape, and inspect it from many angles and materials before reporting."
